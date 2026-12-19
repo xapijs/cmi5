@@ -124,7 +124,10 @@ export function Cmi5PassStatement(
 
   const rScore = _toResultScore(score);
   // Best Practice #4 - AU Mastery Score - https://aicc.github.io/CMI-5_Spec_Current/best_practices/
-  if (_isNumber(masteryScore) && !_didMeetMasteryScore(masteryScore, rScore))
+  if (
+    typeof masteryScore === "number" &&
+    !_didMeetMasteryScore(masteryScore, rScore)
+  )
     throw new Error("Learner has not met Mastery Score");
   const objective = _isObjectiveActivity(objectiveOrOptions)
     ? objectiveOrOptions
@@ -148,7 +151,7 @@ export function Cmi5PassStatement(
         // Best Practice #1 - Use of Objectives - https://aicc.github.io/CMI-5_Spec_Current/best_practices/
         ...(objective ? { parent: [objective] } : {}),
       },
-      ...(masteryScore
+      ...(typeof masteryScore === "number"
         ? { extensions: { [Cmi5ContextExtension.MASTERY_SCORE]: masteryScore } }
         : {}),
     },
@@ -180,7 +183,7 @@ export function Cmi5FailStatement(
         // 9.6.2.2 moveOn Category Activity - https://github.com/AICC/CMI-5_Spec_Current/blob/quartz/cmi5_spec.md#9622-moveon-category-activity
         category: [Cmi5ContextActivity.MOVE_ON],
       },
-      ...(ctx.launchData.masteryScore
+      ...(typeof ctx.launchData.masteryScore === "number"
         ? {
             extensions: {
               [Cmi5ContextExtension.MASTERY_SCORE]: ctx.launchData.masteryScore,
@@ -235,7 +238,7 @@ export function Cmi5MoveOnStatementSendOptions(
   ctx: LaunchContext,
   options?: MoveOnOptions
 ): MoveOnOptions {
-  if (options?.score && !ctx.launchData.masteryScore) {
+  if (options?.score && typeof ctx.launchData.masteryScore !== "number") {
     const rScore = _toResultScore(options?.score);
     const _setResultScore: StatementTransform = (s) =>
       setResultScore(rScore, s);
@@ -259,14 +262,13 @@ export function Cmi5MoveOnStatements(
     throw new Error("Can only send FAILED when launchMode is 'Normal'");
   }
 
-  if (options?.score) {
-    const rScore = _toResultScore(options?.score);
-    if (ctx.launchData.masteryScore) {
-      if (rScore.scaled >= ctx.launchData.masteryScore) {
-        statements.push(Cmi5PassStatement(ctx, rScore, options));
-      } else {
-        statements.push(Cmi5FailStatement(ctx, rScore));
-      }
+  const masteryScore = ctx.launchData.masteryScore;
+  if (options?.score != null && typeof masteryScore === "number") {
+    const rScore = _toResultScore(options.score);
+    if (rScore.scaled >= masteryScore) {
+      statements.push(Cmi5PassStatement(ctx, rScore, options));
+    } else {
+      statements.push(Cmi5FailStatement(ctx, rScore));
     }
   }
 
