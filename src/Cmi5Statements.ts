@@ -676,7 +676,7 @@ function _numericCriteriaToString(
     return String(criteria.exact);
   } else if (_isNumericRange(criteria)) {
     const { min, max } = criteria;
-    return `${min}:${max}`;
+    return `${min ?? ""}:${max ?? ""}`;
   } else {
     return ":";
   }
@@ -713,7 +713,9 @@ function _isNumericExact(candidate: unknown): candidate is NumericExact {
 
 function _isNumericRange(candidate: unknown): candidate is NumericRange {
   return (
-    typeof candidate === "object" && "min" in candidate && "max" in candidate
+    typeof candidate === "object" &&
+    (("min" in candidate && typeof candidate.min === "number") ||
+      ("max" in candidate && typeof candidate.max === "number"))
   );
 }
 
