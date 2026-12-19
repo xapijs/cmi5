@@ -1,7 +1,7 @@
 import { ObjectiveActivity, Statement, Verb } from "@xapi/xapi";
 import MockDate from "mockdate";
 import Cmi5 from "../../src/Cmi5";
-import { Cmi5DefinedVerbs } from "../../src/constants";
+import { Cmi5ContextExtension, Cmi5DefinedVerbs } from "../../src/constants";
 import { MockCmi5Helper, DEFAULT_LAUNCH_PARAMETERS, rmProp } from "../helpers";
 import { AxiosHeaders } from "axios";
 
@@ -607,6 +607,35 @@ describe("Cmi5", () => {
   });
 
   describe("moveOn", () => {
+    it.each([
+      { score: 0, verb: Cmi5DefinedVerbs.PASSED },
+      { score: { scaled: 0 }, verb: Cmi5DefinedVerbs.PASSED },
+      { score: 0.5, verb: Cmi5DefinedVerbs.PASSED },
+      { score: -0.5, verb: Cmi5DefinedVerbs.FAILED },
+    ])("uses a zero mastery score for $score", async ({ score, verb }) => {
+      await initialize(mockCmi5, {
+        mockLaunchData: () => mockCmi5.mockLaunchData({ masteryScore: 0 }),
+      });
+      mockCmi5.mockXapiSendStatement.mockClear();
+      await Cmi5.instance.moveOn({ score });
+      const sent = mockCmi5.mockXapiSendStatement.mock.calls.map(
+        ([request]) => request.statement
+      );
+      expect(sent.map((s) => s.verb)).toEqual([
+        verb,
+        Cmi5DefinedVerbs.COMPLETED,
+        Cmi5DefinedVerbs.TERMINATED,
+      ]);
+      expect(
+        sent[0].context.extensions[Cmi5ContextExtension.MASTERY_SCORE]
+      ).toBe(0);
+      expect(sent[0].result.score.scaled).toBe(
+        typeof score === "number" ? score : score.scaled
+      );
+      expect(sent[1].result.score).toBeUndefined();
+      expect(sent[2].result.score).toBeUndefined();
+    });
+
     [
       { masteryScore: 0.8, score: 0.9 },
       { masteryScore: 0.6, score: 0.6 },
