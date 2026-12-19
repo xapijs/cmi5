@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 import { Cmi5DefinedVerbs } from "../../src/constants";
 import {
   Cmi5CompleteStatement,
+  Cmi5InteractionNumericStatement,
+  Cmi5InteractionPerformanceStatement,
   Cmi5PassStatement,
 } from "../../src/Cmi5Statements";
 import { ResultScore } from "@xapi/xapi";
@@ -29,6 +31,45 @@ describe("Cmi5 Statements", () => {
     launchParameters: DEFAULT_LAUNCH_PARAMETERS,
     launchData: DEFAULT_LAUNCH_DATA,
   };
+
+  describe("numeric response patterns", () => {
+    it.each([
+      { criteria: { min: 4 }, pattern: "4:" },
+      { criteria: { max: 0 }, pattern: ":0" },
+      { criteria: { min: undefined, max: 10 }, pattern: ":10" },
+      { criteria: { min: 0, max: undefined }, pattern: "0:" },
+      { criteria: { min: -2.5, max: 3 }, pattern: "-2.5:3" },
+      { criteria: { exact: 0 }, pattern: "0" },
+      { criteria: {}, pattern: ":" },
+    ])("formats $criteria as $pattern", ({ criteria, pattern }) => {
+      const statement = Cmi5InteractionNumericStatement(
+        DEFAULT_LAUNCH_CONTEXT,
+        "test",
+        "question",
+        7,
+        criteria
+      );
+      expect(statement.object).toMatchObject({
+        definition: { correctResponsesPattern: [pattern] },
+      });
+    });
+
+    it("keeps open bounds in performance steps", () => {
+      const statement = Cmi5InteractionPerformanceStatement(
+        DEFAULT_LAUNCH_CONTEXT,
+        "test",
+        "question",
+        { "0": 7, "1": 8 },
+        [
+          { id: "0", min: 4 },
+          { id: "1", max: 10 },
+        ]
+      );
+      expect(statement.object).toMatchObject({
+        definition: { correctResponsesPattern: ["0[.]4:[,]1[.]:10"] },
+      });
+    });
+  });
 
   describe("Cmi5CompleteStatement", () => {
     [
